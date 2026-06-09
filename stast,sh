@@ -1,0 +1,42 @@
+#!/bin/bash
+# 如果你有网页端扩展，填在括号里
+UI_EXTENSIONS=("https://github.com/n0vi028/JS-Slash-Runner"
+"https://github.com/zonde306/ST-Prompt-Template")
+
+git config --global user.email "render-space@example.com"
+git config --global user.name "Render Space"
+
+if [ -z "$GITHUB_TOKEN" ] || [ -z "$GITHUB_REPO" ]; then
+    echo "未配置云存档环境变量，直接启动。"
+else
+    AUTH_REPO="https://${GITHUB_TOKEN}@github.com/${GITHUB_REPO}.git"
+    if [ ! -d "data/.git" ]; then
+        rm -rf data && git clone "$AUTH_REPO" data
+    else
+        cd data && git pull origin main && cd ..
+    fi
+fi
+
+# 核心：软链接持久化插件配置
+mkdir -p /app/data/plugin_configs/cloud-saves
+if [ ! -f "/app/data/plugin_configs/cloud-saves/config.json" ]; then
+    echo "{}" > /app/data/plugin_configs/cloud-saves/config.json
+fi
+ln -sf /app/data/plugin_configs/cloud-saves/config.json /app/plugins/cloud-saves/config.json
+
+# 安装网页端UI扩展
+EXT_DIR="public/scripts/extensions/third-party"
+mkdir -p "$EXT_DIR"
+for url in "${UI_EXTENSIONS[@]}"; do
+    url=$(echo "$url" | xargs)
+    if [ -z "$url" ]; then continue; fi
+    repo_name=$(basename "$url" .git)
+    if [ ! -d "$EXT_DIR/$repo_name" ]; then
+        git clone "$url" "$EXT_DIR/$repo_name"
+    else
+        ( cd "$EXT_DIR/$repo_name" && git pull )
+    fi
+done
+
+# 启动酒馆
+node server.js
